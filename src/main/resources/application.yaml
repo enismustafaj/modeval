@@ -43,6 +43,7 @@ spring:
 
 codemod-eval:
   repo-reach: ${REPO_REACH:5}     # how many dependent repos each codemod is validated against
+  github-token: ${GITHUB_TOKEN:}  # optional: enables GitHub code search for dependents; read-only public access is enough
 
 management:
   endpoints:

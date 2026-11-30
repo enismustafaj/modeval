@@ -36,7 +36,7 @@ class DependentReposStepTest {
 
     @BeforeEach
     void everyCandidateFetches() {
-        when(finder.find(migration)).thenReturn(candidates);
+        when(finder.find(migration, 9)).thenReturn(candidates);
         when(fetcher.fetch(eq(codemodId), eq(Ecosystem.npm), any(), any())).thenAnswer(call -> {
             DependentRepo repo = call.getArgument(2);
             return new Repo(codemodId, repo.fullName(), repo.url(), Path.of("/tmp", repo.fullName()), null);

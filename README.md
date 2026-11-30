@@ -23,7 +23,8 @@ flowchart LR
 1. **Submit.** You give the codemod (name, version, where it comes from) and what it migrates: a package,
    the version range it migrates from and the version it migrates to. This queues a job.
 2. **Find dependent repos.** [ecosyste.ms](https://repos.ecosyste.ms) lists public repos that depend on
-   the package. It keeps the first few (the repo reach, 5 by default) that use the package directly, are
+   the package. If that yields too few, GitHub code search tops it up with repos whose manifest
+   (`package.json`, `pom.xml`) declares the package, reading the declared version from the file. It keeps the first few (the repo reach, 5 by default) that use the package directly, are
    not archived or forks, and are on a version in the "from" range. Before a sandbox is spent on a repo,
    it is screened:
    - repos not pushed to in a year, or over 500 MB, are dropped;
@@ -84,6 +85,7 @@ docker build -t codemod-eval-sandbox:1 -f src/main/resources/openshell/sandbox.D
 export OPENROUTER_API_KEY=sk-or-...
 export OPENROUTER_MODEL=anthropic/claude-haiku-5.5   # optional, this is the default
 export REPO_REACH=5                                  # optional: repos per codemod, this is the default
+export GITHUB_TOKEN=ghp_...                          # optional: enables GitHub code search for more repos
 ./gradlew bootRun
 ```
 

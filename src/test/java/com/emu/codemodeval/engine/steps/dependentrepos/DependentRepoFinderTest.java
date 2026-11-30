@@ -3,6 +3,7 @@ package com.emu.codemodeval.engine.steps.dependentrepos;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.emu.codemodeval.codemod.model.Ecosystem;
@@ -16,8 +17,9 @@ import org.junit.jupiter.api.Test;
 class DependentRepoFinderTest {
 
     DependentsIndex index = mock(DependentsIndex.class);
+    DependentsIndex second = mock(DependentsIndex.class);
     RepoScreen screen = mock(RepoScreen.class);
-    DependentRepoFinder finder = new DependentRepoFinder(index, new VersionRangeMatcher(), screen);
+    DependentRepoFinder finder = new DependentRepoFinder(List.of(index, second), new VersionRangeMatcher(), screen);
 
     @Test
     void keepsActiveDirectUsersOfTargetedVersionsInIndexOrder() {
@@ -35,10 +37,23 @@ class DependentRepoFinderTest {
             repo("a/git-dep", "github:vercel/next.js", true, false, false),
             repo("a/three", "~13.5.0", true, false, false)));
 
-        List<String> names = finder.find(new Migration(Ecosystem.npm, "next", "<15", null)).stream()
+        List<String> names = finder.find(new Migration(Ecosystem.npm, "next", "<15", null), 3).stream()
             .map(DependentRepo::fullName).toList();
 
         assertEquals(List.of("a/one", "a/two", "a/three"), names);
+    }
+
+    @Test
+    void asksTheNextIndexOnlyWhileThereAreTooFewAndKeepsEachRepoOnce() {
+        when(screen.passesMetadata(any())).thenReturn(true);
+        Migration next14 = new Migration(Ecosystem.npm, "next", "<15", null);
+        when(index.dependents(Ecosystem.npm, "next")).thenReturn(List.of(repo("a/one", "^14.0.0", true, false, false)));
+        when(second.dependents(Ecosystem.npm, "next")).thenReturn(List.of(
+            repo("a/one", "^14.0.0", true, false, false), repo("b/two", "14.1.0", true, false, false)));
+
+        assertEquals(List.of("a/one"), finder.find(next14, 1).stream().map(DependentRepo::fullName).toList());
+        verifyNoInteractions(second);
+        assertEquals(List.of("a/one", "b/two"), finder.find(next14, 5).stream().map(DependentRepo::fullName).toList());
     }
 
     private DependentRepo repo(String name, String requirement, boolean direct, boolean archived, boolean fork) {

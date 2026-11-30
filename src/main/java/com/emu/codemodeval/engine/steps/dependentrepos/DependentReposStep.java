@@ -50,7 +50,7 @@ public class DependentReposStep implements Step {
 
     private List<Repo> cloneDependents(UUID jobId, Codemod codemod) {
         UUID codemodId = codemod.id();
-        List<DependentRepo> selected = finder.find(codemod.migration());
+        List<DependentRepo> selected = finder.find(codemod.migration(), repoReach * 3); // room for clones the screen rejects
         Path dir = createTempDir(codemodId);
         // clones stay on disk for the later steps; CleanupReposStep deletes them when the job ends
         List<Repo> cloned = new ArrayList<>();
