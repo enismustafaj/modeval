@@ -1,9 +1,9 @@
-# codemod-eval
+# modeval
 
-A codemod promises to migrate your code to a new version of a library. codemod-eval checks whether it
+A codemod promises to migrate your code to a new version of a library. modeval checks whether it
 keeps that promise on real code. It takes public repos that depend on the library and gives each one a
-locked-down sandbox. An AI agent gets the repo building and its checks passing there, runs the codemod,
-then runs the same checks again.
+locked-down sandbox. One AI agent gets the repo building and its checks passing there; a second runs the
+codemod, then runs the same checks again.
 
 The result is one verdict per repo and a report per codemod version. Library authors find out how their
 codemod does in the wild before their users do, and teams can see whether a codemod is safe to run on
@@ -14,36 +14,45 @@ their own code.
 ```mermaid
 flowchart LR
     A[Submit codemod] --> B[Find dependent repos]
-    B --> C[Run in sandboxes]
-    C --> D[Report]
+    B --> C[Set up in sandboxes]
+    C --> F[Run the codemod]
+    F --> D[Report]
     D --> E[Clean up]
 ```
 
 1. **Submit.** You give the codemod (name, version, where it comes from) and what it migrates: a package,
    the version range it migrates from and the version it migrates to. This queues a job.
 2. **Find dependent repos.** [ecosyste.ms](https://repos.ecosyste.ms) lists public repos that depend on
-   the package. It keeps the first few (the repo reach, 5 by default) that use the package directly, are not archived or forks, and are on a version
-   in the "from" range. Repos that can't be cloned (deleted or private) are skipped.
-3. **Run in sandboxes.** Each repo gets its own [OpenShell](https://github.com/NVIDIA/OpenShell) sandbox.
-   An AI agent works in it:
-   1. installs the runtime and dependencies the repo needs;
-   2. runs the repo's own checks (build, type check, tests) to get a baseline;
-   3. runs the codemod, and upgrades the package to the target version if the codemod didn't;
-   4. runs the same checks again.
-4. **Report.** Each repo gets a verdict. The agent's claim is checked against the commands it actually ran.
+   the package. It keeps the first few (the repo reach, 5 by default) that use the package directly, are
+   not archived or forks, and are on a version in the "from" range. Before a sandbox is spent on a repo,
+   it is screened:
+   - repos not pushed to in a year, or over 500 MB, are dropped;
+   - npm clones with no lockfile, or nothing to check (no build, test or typecheck script and no
+     `tsconfig.json`), are dropped;
+   - repos that can't be cloned (deleted or private) are skipped.
+3. **Set up.** Each repo gets its own [OpenShell](https://github.com/NVIDIA/OpenShell) sandbox. A setup
+   agent installs the runtime and dependencies the repo needs and runs the repo's own checks (build, type
+   check, tests). It can't run the codemod. It returns a recipe: the runtime, the setup commands, and the
+   checks that pass (checks that already fail are left out). The checks are then run again without the
+   agent, so the baseline rests on what actually ran.
+4. **Run the codemod.** In each repo whose setup worked, a second agent starts from the recipe: it runs
+   the codemod, upgrades the package to the target version if the codemod didn't, and runs the recipe's
+   checks again.
+5. **Report.** Each repo gets a verdict. The codemod agent's claim is checked against the commands it
+   actually ran.
 
    | Verdict          | Meaning                                                    |
    |------------------|------------------------------------------------------------|
    | `passed`         | checks passed before and after the codemod                 |
    | `broke_repo`     | checks passed before, fail after                           |
    | `codemod_failed` | the codemod itself errored or didn't finish                |
-   | `setup_failed`   | the repo's checks didn't pass even before the codemod      |
+   | `setup_failed`   | no check of the repo passed even before the codemod        |
    | `inconclusive`   | no trustworthy result (e.g. the agent never ran the codemod) |
 
    The report is stored and served at `/reports`.
-5. **Clean up.** Sandboxes and clones are always deleted, even when an earlier step fails.
+6. **Clean up.** Sandboxes and clones are always deleted, even when an earlier step fails.
 
-A failed job is retried up to 3 times. Progress, including every command the agent runs, streams live
+A failed job is retried up to 3 times. Progress, including every command the agents run, streams live
 to the web UI.
 
 ### Sandbox
@@ -53,8 +62,9 @@ The sandbox is what makes running unknown code safe:
   These are package registries, runtime downloads, the codemod registry and a few build assets.
   Nothing can be uploaded or pushed, and the LLM is not reachable from inside.
 - **Image:** Ubuntu with build tools ([Dockerfile](src/main/resources/openshell/sandbox.Dockerfile)); the
-  agent installs whatever runtime the repo pins.
-- **Limits:** 2 CPUs, 4 GiB of memory and 5 GiB of disk per sandbox.
+  setup agent installs whatever runtime the repo pins.
+- **Limits:** 2 CPUs, 4 GiB of memory and 5 GiB of disk per sandbox. The setup agent gets 30 commands,
+  the codemod agent 15.
 
 ## Requirements
 

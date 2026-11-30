@@ -5,6 +5,7 @@ import com.emu.codemodeval.engine.steps.dependentrepos.DependentsIndex;
 import com.emu.codemodeval.engine.steps.dependentrepos.model.DependentRepo;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.time.Instant;
 import java.util.List;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
@@ -34,7 +35,8 @@ public class EcosystemsDependentsIndex implements DependentsIndex {
     record Dependency(String requirements, boolean direct, Repository repository) {
         DependentRepo toDependentRepo() {
             return new DependentRepo(repository.fullName(), repository.htmlUrl(), repository.defaultBranch(),
-                repository.stars(), requirements, direct, repository.archived(), repository.fork());
+                repository.stars(), requirements, direct, repository.archived(), repository.fork(),
+                repository.pushedAt(), repository.size());
         }
     }
 
@@ -45,6 +47,8 @@ public class EcosystemsDependentsIndex implements DependentsIndex {
         @JsonProperty("default_branch") String defaultBranch,
         @JsonProperty("stargazers_count") int stars,
         boolean archived,
-        boolean fork
+        boolean fork,
+        @JsonProperty("pushed_at") Instant pushedAt,
+        long size // KB
     ) {}
 }

@@ -23,7 +23,7 @@ public class CleanupReposStep implements Step {
     // from the database, not ctx.getRepos(): clones exist even when the step that made them failed halfway
     @Override
     public void run(PipelineContext ctx) {
-        getRepos.forCodemod(ctx.getCodemodId()).stream()
+        getRepos.forCodemod(ctx.getCodemod().id()).stream()
             .map(Repo::path)
             .map(Path::getParent)
             .distinct()

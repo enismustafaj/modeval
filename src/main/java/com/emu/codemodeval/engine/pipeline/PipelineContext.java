@@ -1,8 +1,7 @@
 package com.emu.codemodeval.engine.pipeline;
 
-import com.emu.codemodeval.engine.steps.applycodemod.model.RunReport;
+import com.emu.codemodeval.codemod.model.Codemod;
 import com.emu.codemodeval.reports.model.Report;
-import com.emu.codemodeval.repos.model.Repo;
 import java.util.List;
 import java.util.UUID;
 import lombok.Getter;
@@ -14,10 +13,8 @@ import lombok.Setter;
 @Setter
 @RequiredArgsConstructor
 public class PipelineContext {
-
     private final UUID jobId;
-    private final UUID codemodId;
-    private List<Repo> repos = List.of();
-    private List<RunReport> runs = List.of();
+    private final Codemod codemod; // loaded once when the job starts
+    private List<RepoRun> repos = List.of();
     private Report report;
 }

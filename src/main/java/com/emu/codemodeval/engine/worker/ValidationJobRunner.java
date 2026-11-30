@@ -2,6 +2,8 @@ package com.emu.codemodeval.engine.worker;
 
 import com.emu.codemodeval.activity.ActivityStream;
 import com.emu.codemodeval.activity.model.ActivityKind;
+import com.emu.codemodeval.codemod.model.Codemod;
+import com.emu.codemodeval.codemod.usecase.GetCodemodUseCase;
 import com.emu.codemodeval.engine.pipeline.PipelineContext;
 import com.emu.codemodeval.engine.pipeline.ValidationPipeline;
 import com.emu.codemodeval.job.model.JobQueuedEvent;
@@ -35,14 +37,16 @@ public class ValidationJobRunner {
     private final JobScheduler scheduler;
     private final JobRepository jobs;
     private final ValidationPipeline pipeline;
+    private final GetCodemodUseCase getCodemod;
     private final ActivityStream activity;
     private final TransactionTemplate tx;
 
     public ValidationJobRunner(JobScheduler scheduler, JobRepository jobs, ValidationPipeline pipeline,
-                               ActivityStream activity, PlatformTransactionManager txManager) {
+                               GetCodemodUseCase getCodemod, ActivityStream activity, PlatformTransactionManager txManager) {
         this.scheduler = scheduler;
         this.jobs = jobs;
         this.pipeline = pipeline;
+        this.getCodemod = getCodemod;
         this.activity = activity;
         this.tx = new TransactionTemplate(txManager);
     }
@@ -88,7 +92,9 @@ public class ValidationJobRunner {
 
         try {
             activity.publish(jobId, "job started");
-            PipelineContext done = pipeline.run(new PipelineContext(jobId, job.codemodId()));
+            Codemod codemod = getCodemod.get(job.codemodId())
+                .orElseThrow(() -> new IllegalStateException("codemod " + job.codemodId() + " not found"));
+            PipelineContext done = pipeline.run(new PipelineContext(jobId, codemod));
             log.info("[{}] report: {}", jobId, done.getReport());
             update(jobId, com.emu.codemodeval.job.persistence.Job::succeed);
             activity.publish(jobId, ActivityKind.ok, "job succeeded: " + done.getReport().verdicts());

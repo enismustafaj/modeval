@@ -1,12 +1,14 @@
 package com.emu.codemodeval.codemod.model;
 
 import java.time.OffsetDateTime;
+import java.util.UUID;
 import lombok.Builder;
 import org.jspecify.annotations.Nullable;
 
-/** Domain view of a codemod. Identified by name + version; the db id stays in persistence. */
+/** Domain view of a codemod. Identified by name + version to users; {@code id} links it to its jobs and repos. */
 @Builder
 public record Codemod(
+    @Nullable UUID id,                   // null until stored
     String name,
     String version,
     CodemodSource source,

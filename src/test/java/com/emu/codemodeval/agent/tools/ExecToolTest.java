@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 class ExecToolTest {
 
     FakeSandbox sandbox = new FakeSandbox();
-    SandboxSession session = new SandboxSession(sandbox, "sbx", (command, exit) -> {});
+    SandboxSession session = new SandboxSession(sandbox, "sbx", 40, (command, exit) -> {});
     ExecTool tool = new ExecTool(session);
 
     @Test

@@ -6,6 +6,7 @@ import com.emu.codemodeval.engine.steps.cleanuprepos.CleanupReposStep;
 import com.emu.codemodeval.engine.steps.cleanupsandboxes.CleanupSandboxesStep;
 import com.emu.codemodeval.engine.steps.dependentrepos.DependentReposStep;
 import com.emu.codemodeval.engine.steps.report.ReportStep;
+import com.emu.codemodeval.engine.steps.setuprepos.SetupReposStep;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -19,10 +20,11 @@ public class ValidationPipeline {
     private final List<Step> cleanups;
     private final ActivityStream activity;
 
-    public ValidationPipeline(DependentReposStep dependentRepos, ApplyCodemodStep applyCodemod, ReportStep report,
+    public ValidationPipeline(DependentReposStep dependentRepos, SetupReposStep setupRepos,
+                              ApplyCodemodStep applyCodemod, ReportStep report,
                               CleanupSandboxesStep cleanupSandboxes, CleanupReposStep cleanupRepos,
                               ActivityStream activity) {
-        this.steps = List.of(dependentRepos, applyCodemod, report);
+        this.steps = List.of(dependentRepos, setupRepos, applyCodemod, report);
         this.cleanups = List.of(cleanupSandboxes, cleanupRepos);
         this.activity = activity;
     }

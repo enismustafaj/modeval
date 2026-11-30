@@ -73,7 +73,7 @@ public class Codemod {
     }
 
     public com.emu.codemodeval.codemod.model.Codemod toDomain() {
-        return new com.emu.codemodeval.codemod.model.Codemod(name, version, source, args,
+        return new com.emu.codemodeval.codemod.model.Codemod(id, name, version, source, args,
             new Migration(ecosystem, packageName, fromRange, toVersion), createdAt);
     }
 }

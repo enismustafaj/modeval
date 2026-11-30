@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.emu.codemodeval.codemod.model.Codemod;
 import com.emu.codemodeval.engine.pipeline.PipelineContext;
 import com.emu.codemodeval.repos.model.Repo;
 import com.emu.codemodeval.repos.usecase.GetReposUseCase;
@@ -21,7 +22,7 @@ class CleanupReposStepTest {
     GetReposUseCase getRepos = mock(GetReposUseCase.class);
     CleanupReposStep step = new CleanupReposStep(getRepos);
     UUID codemodId = UUID.randomUUID();
-    PipelineContext ctx = new PipelineContext(UUID.randomUUID(), codemodId);
+    PipelineContext ctx = new PipelineContext(UUID.randomUUID(), Codemod.builder().id(codemodId).build());
 
     @Test
     void deletesTheCloneDirOfAllRepos() throws IOException {

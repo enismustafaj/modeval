@@ -12,21 +12,22 @@ import lombok.extern.slf4j.Slf4j;
 public class SandboxSession {
 
     public static final String REPO_DIR = "/sandbox/repo";
-    public static final int MAX_CALLS = 40;
     private static final int MAX_OUTPUT_CHARS = 8000;
 
     private final Sandbox sandbox;
     private final String sandboxName;
+    private final int maxCalls;
     private final BiConsumer<String, Integer> activity;
     private int calls;
 
     /**
      * {@code activity} is told about every command the agent runs: (command, null) when it starts and
-     * (command, exit code) when it ends.
+     * (command, exit code) when it ends. {@code maxCalls}: the tool calls the agent may make.
      */
-    public SandboxSession(Sandbox sandbox, String sandboxName, BiConsumer<String, Integer> activity) {
+    public SandboxSession(Sandbox sandbox, String sandboxName, int maxCalls, BiConsumer<String, Integer> activity) {
         this.sandbox = sandbox;
         this.sandboxName = sandboxName;
+        this.maxCalls = maxCalls;
         this.activity = activity;
     }
 
@@ -37,12 +38,12 @@ public class SandboxSession {
 
     /** Counts a tool call; false once the budget is used up. */
     boolean take() {
-        return ++calls <= MAX_CALLS;
+        return ++calls <= maxCalls;
     }
 
     String budgetExhausted() {
-        return "tool budget of " + MAX_CALLS + " calls used up; no more commands run. Reply now with the final report "
-            + "in the requested JSON format, using verdict setup_failed if the checks never passed";
+        return "tool budget of " + maxCalls + " calls used up; no more commands run. Reply now with your final answer "
+            + "in the requested JSON format";
     }
 
     /** Runs {@code command}, reporting it as {@code label}; returns the exit code and the tail of the output. */

@@ -14,7 +14,7 @@ import org.springframework.ai.support.ToolCallbacks;
 class RunCodemodToolTest {
 
     FakeSandbox sandbox = new FakeSandbox();
-    SandboxSession session = new SandboxSession(sandbox, "sbx", (command, exit) -> {});
+    SandboxSession session = new SandboxSession(sandbox, "sbx", 40, (command, exit) -> {});
 
     @Test
     void registryCodemodPassesTheNameAsOneArgumentNotThroughAShell() {

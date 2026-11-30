@@ -63,7 +63,7 @@ class ValidationJobRunnerTest {
 
         runner.run(jobId);
 
-        verify(pipeline).run(argThat(ctx -> ctx.getJobId().equals(jobId) && ctx.getCodemodId().equals(codemodId)));
+        verify(pipeline).run(argThat(ctx -> ctx.getJobId().equals(jobId) && ctx.getCodemod().id().equals(codemodId)));
         Job job = jobs.findById(jobId).orElseThrow();
         assertEquals(JobStatus.succeeded, job.getStatus());
         assertNotNull(job.getStartedAt());
