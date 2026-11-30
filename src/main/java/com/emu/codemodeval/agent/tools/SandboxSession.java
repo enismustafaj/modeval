@@ -47,7 +47,7 @@ public class SandboxSession {
     }
 
     /** Runs {@code command}, reporting it as {@code label}; returns the exit code and the tail of the output. */
-    String run(String label, List<String> command, Duration timeout) {
+    ExecResult run(String label, List<String> command, Duration timeout) {
         log.info("[{}] tool call {}: {}", sandboxName, calls, String.join(" ", command));
         activity.accept(label, null);
         ExecResult result = sandbox.exec(sandboxName, command, timeout);
@@ -56,6 +56,11 @@ public class SandboxSession {
         String output = result.output();
         if (output.length() > MAX_OUTPUT_CHARS)
             output = "[...truncated...]\n" + output.substring(output.length() - MAX_OUTPUT_CHARS);
-        return "exit code: " + result.exitCode() + "\n" + output;
+        return new ExecResult(result.exitCode(), output);
+    }
+
+    /** A result as the agent reads it. */
+    String toText(ExecResult result) {
+        return "exit code: " + result.exitCode() + "\n" + result.output();
     }
 }

@@ -11,7 +11,10 @@ import com.emu.codemodeval.codemod.model.CodemodSource;
 import com.emu.codemodeval.engine.pipeline.PipelineContext;
 import com.emu.codemodeval.engine.pipeline.RepoRun;
 import com.emu.codemodeval.engine.pipeline.Step;
+import com.emu.codemodeval.engine.steps.CheckRunner;
 import com.emu.codemodeval.engine.steps.SandboxSessions;
+import com.emu.codemodeval.engine.steps.applycodemod.model.CodemodNotes;
+import com.emu.codemodeval.engine.steps.applycodemod.model.ExecResult;
 import com.emu.codemodeval.engine.steps.applycodemod.model.RunReport;
 import com.emu.codemodeval.engine.steps.setuprepos.model.SetupRecipe;
 import com.emu.codemodeval.reports.model.Verdict;
@@ -20,11 +23,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
- * Runs the codemod in each prepared repo's sandbox and collects the agent's reports. Repos whose setup failed are
- * reported as {@link Verdict#setup_failed} without running anything.
+ * Runs the codemod in each set-up repo's sandbox, then decides each verdict from exit codes: the codemod's own, then
+ * the recipe's checks run again by {@link CheckRunner}. The agent only runs the codemod and the upgrade; its notes
+ * explain a verdict but never decide it. Repos whose setup failed are {@link Verdict#setup_failed} without running.
  */
 @Component
 @RequiredArgsConstructor
@@ -32,7 +37,7 @@ public class ApplyCodemodStep implements Step {
 
     private final SandboxSessions sessions;
     private final CodemodAgent agent;
-    private final RunReportVerifier verifier;
+    private final CheckRunner checks;
     private final ActivityStream activity;
 
     // ponytail: repos run one after another
@@ -48,9 +53,12 @@ public class ApplyCodemodStep implements Step {
     }
 
     private RunReport setupFailed(RepoRun run) {
+        return report(run, Verdict.setup_failed, run.recipe().failure());
+    }
+
+    private RunReport report(RepoRun run, Verdict verdict, String summary) {
         SetupRecipe recipe = run.recipe();
-        return new RunReport(run.repo().fullName(), Verdict.setup_failed, recipe.runtime(),
-            String.join(" && ", recipe.checks()), recipe.failure());
+        return new RunReport(run.repo().fullName(), verdict, recipe.runtime(), String.join(" && ", recipe.checks()), summary);
     }
 
     private ActivityKind kindOf(Verdict verdict) {
@@ -66,12 +74,22 @@ public class ApplyCodemodStep implements Step {
         activity.publish(jobId, repo.fullName() + ": agent is running the codemod");
         SandboxSession session = sessions.open(jobId, repo.fullName(), run.sandboxName(), CodemodAgent.MAX_CALLS);
         RunCodemodTool runCodemod = new RunCodemodTool(session, codemod);
-        SetupRecipe recipe = run.recipe();
-        RunReport report = agent.run(codemod, repo, recipe, new ExecTool(session), runCodemod);
-        // setup and checks come from the confirmed recipe, not from what the model wrote back
-        RunReport verified = verifier.verify(new RunReport(repo.fullName(), report.verdict(), recipe.runtime(),
-            String.join(" && ", recipe.checks()), report.summary()), session.calls(), runCodemod.codemodRan());
-        activity.publish(jobId, kindOf(verified.verdict()), repo.fullName() + ": " + verified.verdict() + " - " + verified.summary());
-        return verified;
+        CodemodNotes notes = agent.run(codemod, repo, run.recipe(), new ExecTool(session), runCodemod);
+        RunReport report = judge(run, runCodemod.result(), notes);
+        activity.publish(jobId, kindOf(report.verdict()), repo.fullName() + ": " + report.verdict() + " - " + report.summary());
+        return report;
+    }
+
+    /** The verdict, from what ran. The agent's notes only add context. */
+    private RunReport judge(RepoRun run, @Nullable ExecResult codemod, CodemodNotes notes) {
+        if (codemod == null)
+            return report(run, Verdict.inconclusive, "the agent never ran the codemod. Its notes: " + notes.summary());
+        if (codemod.exitCode() != 0)
+            return report(run, Verdict.codemod_failed, "the codemod exited " + codemod.exitCode() + "\n" + codemod.output());
+        if (notes.upgradeProblem() != null)
+            return report(run, Verdict.inconclusive, "the upgrade after the codemod failed: " + notes.upgradeProblem());
+        return checks.firstFailure(run.sandboxName(), run.recipe().checks())
+            .map(failure -> report(run, Verdict.broke_repo, "after the codemod, " + failure))
+            .orElseGet(() -> report(run, Verdict.passed, notes.summary()));
     }
 }

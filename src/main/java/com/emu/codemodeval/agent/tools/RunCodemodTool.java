@@ -1,13 +1,15 @@
 package com.emu.codemodeval.agent.tools;
 
 import com.emu.codemodeval.codemod.model.Codemod;
+import com.emu.codemodeval.engine.steps.applycodemod.model.ExecResult;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.ai.tool.annotation.Tool;
 
-/** Lets the agent run the codemod under test, and records whether it did. */
+/** Lets the agent run the codemod under test, once, and records how that went. */
 @RequiredArgsConstructor
 public class RunCodemodTool {
 
@@ -16,29 +18,32 @@ public class RunCodemodTool {
 
     private final SandboxSession session;
     private final Codemod codemod;
-    private boolean codemodRan;
+    private @Nullable ExecResult result;
 
     @Tool(description = "Run the codemod under test on the repo. It brings its own runtime, independent of the "
-        + "repo's. Call it once, after the repo builds and its checks pass.")
+        + "repo's. It runs once; later calls are refused.")
     public String runCodemod() {
+        if (result != null)
+            return "the codemod already ran (exit code " + result.exitCode() + "); it runs only once";
         if (!session.take())
             return session.budgetExhausted();
-        codemodRan = true;
-        return switch (codemod.source()) {
+        result = switch (codemod.source()) {
             case registry -> runFromRegistry();
             case npm -> runFromNpm();
             case git -> throw new UnsupportedOperationException("git codemods can't be run yet");
         };
+        return session.toText(result);
     }
 
-    public boolean codemodRan() {
-        return codemodRan;
+    /** The codemod's exit code and output tail; null if the agent never ran it. */
+    public @Nullable ExecResult result() {
+        return result;
     }
 
     // The CLIs and their Node live in /opt (sandbox.Dockerfile), apart from whatever Node the repo needs.
     // Names and arguments are positional ("$@"), never part of the script, so they can't inject commands.
 
-    private String runFromRegistry() {
+    private ExecResult runFromRegistry() {
         String label = "codemod run " + codemod.name() + "@" + codemod.version();
         return session.run(label, List.of("sh", "-c", "PATH=/opt/codemod-node/bin:$PATH exec /opt/codemod-cli/bin/codemod \"$@\"",
             "codemod", "run", codemod.name() + "@" + codemod.version(),
@@ -46,7 +51,7 @@ public class RunCodemodTool {
     }
 
     /** npx in the repo dir. The repo's own Node stays on the PATH after ours, for package managers like pnpm. */
-    private String runFromNpm() {
+    private ExecResult runFromNpm() {
         List<String> command = new ArrayList<>(List.of("sh", "-c",
             "cd " + REPO_DIR + " && PATH=/opt/codemod-node/bin:$PATH:$HOME/node/bin exec npx -y \"$@\"",
             "npx", codemod.name() + "@" + codemod.version()));

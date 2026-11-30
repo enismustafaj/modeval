@@ -3,7 +3,7 @@
 A codemod promises to migrate your code to a new version of a library. modeval checks whether it
 keeps that promise on real code. It takes public repos that depend on the library and gives each one a
 locked-down sandbox. One AI agent gets the repo building and its checks passing there; a second runs the
-codemod, then runs the same checks again.
+codemod. The same checks then run again, and the verdict comes from their exit codes, never from an agent.
 
 The result is one verdict per repo and a report per codemod version. Library authors find out how their
 codemod does in the wild before their users do, and teams can see whether a codemod is safe to run on
@@ -36,18 +36,19 @@ flowchart LR
    checks that pass (checks that already fail are left out). The checks are then run again without the
    agent, so the baseline rests on what actually ran.
 4. **Run the codemod.** In each repo whose setup worked, a second agent starts from the recipe: it runs
-   the codemod, upgrades the package to the target version if the codemod didn't, and runs the recipe's
-   checks again.
-5. **Report.** Each repo gets a verdict. The codemod agent's claim is checked against the commands it
-   actually ran.
+   the codemod once and upgrades the package to the target version if the codemod didn't. It doesn't
+   run the checks.
+5. **Report.** Each repo gets a verdict, decided by code from what ran: the codemod's own exit code,
+   then the recipe's checks run again without an agent. The agent's notes explain a verdict but never
+   decide it.
 
    | Verdict          | Meaning                                                    |
    |------------------|------------------------------------------------------------|
    | `passed`         | checks passed before and after the codemod                 |
    | `broke_repo`     | checks passed before, fail after                           |
-   | `codemod_failed` | the codemod itself errored or didn't finish                |
+   | `codemod_failed` | the codemod itself exited with an error                    |
    | `setup_failed`   | no check of the repo passed even before the codemod        |
-   | `inconclusive`   | no trustworthy result (e.g. the agent never ran the codemod) |
+   | `inconclusive`   | no trustworthy result (the agent never ran the codemod, or the upgrade failed) |
 
    The report is stored and served at `/reports`.
 6. **Clean up.** Sandboxes and clones are always deleted, even when an earlier step fails.

@@ -2,6 +2,8 @@ package com.emu.codemodeval.agent.tools;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.emu.codemodeval.codemod.model.Codemod;
@@ -27,7 +29,7 @@ class RunCodemodToolTest {
         assertEquals(List.of("sh", "-c"), command.subList(0, 2));
         assertFalse(command.get(2).contains("rm -rf"), "the name must not be part of the script");
         assertTrue(command.contains("next/15-async-apis; rm -rf /@1.0.0"), command.toString());
-        assertTrue(tool.codemodRan());
+        assertEquals(3, tool.result().exitCode());
     }
 
     @Test
@@ -53,7 +55,19 @@ class RunCodemodToolTest {
         String result = tool.runCodemod();
 
         assertTrue(result.contains("budget"), result);
-        assertFalse(tool.codemodRan(), "a refused call didn't run the codemod");
+        assertNull(tool.result(), "a refused call didn't run the codemod");
+    }
+
+    @Test
+    void runsTheCodemodOnlyOnce() {
+        RunCodemodTool tool = new RunCodemodTool(session, Codemod.builder().name("c").version("1").source(CodemodSource.npm).build());
+        tool.runCodemod();
+
+        String second = tool.runCodemod();
+
+        assertEquals(1, sandbox.commands.size());
+        assertNotNull(tool.result());
+        assertTrue(second.contains("already ran"), second);
     }
 
     @Test

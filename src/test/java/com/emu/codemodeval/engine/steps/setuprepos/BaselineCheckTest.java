@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.emu.codemodeval.engine.steps.CheckRunner;
 import com.emu.codemodeval.engine.steps.applycodemod.Sandbox;
 import com.emu.codemodeval.engine.steps.applycodemod.model.ExecResult;
 import com.emu.codemodeval.engine.steps.setuprepos.model.SetupRecipe;
@@ -19,7 +20,7 @@ import org.junit.jupiter.api.Test;
 class BaselineCheckTest {
 
     Sandbox sandbox = mock(Sandbox.class);
-    BaselineCheck baseline = new BaselineCheck(sandbox);
+    BaselineCheck baseline = new BaselineCheck(new CheckRunner(sandbox));
     List<String> build = List.of("sh", "-c", "cd /sandbox/repo && npm run build");
     List<String> test = List.of("sh", "-c", "cd /sandbox/repo && npm test");
 
@@ -39,7 +40,7 @@ class BaselineCheckTest {
 
         SetupRecipe confirmed = baseline.confirm("sb", recipe(List.of("npm run build", "npm test"), null));
 
-        assertTrue(confirmed.failure().startsWith("check failed when replayed (exit 2): npm run build"));
+        assertTrue(confirmed.failure().startsWith("baseline check `npm run build` failed with exit 2"), confirmed.failure());
         assertTrue(confirmed.failure().contains("TS2554"));
     }
 

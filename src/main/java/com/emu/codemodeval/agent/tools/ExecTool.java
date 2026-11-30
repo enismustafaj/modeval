@@ -23,7 +23,7 @@ public class ExecTool {
         if (!session.take())
             return session.budgetExhausted();
         int timeout = Math.clamp(timeoutSeconds, 1, MAX_TIMEOUT_SECONDS);
-        return session.run(command, List.of("sh", "-c", "cd " + SandboxSession.REPO_DIR + " && " + command),
-            Duration.ofSeconds(timeout));
+        return session.toText(session.run(command,
+            List.of("sh", "-c", "cd " + SandboxSession.REPO_DIR + " && " + command), Duration.ofSeconds(timeout)));
     }
 }
