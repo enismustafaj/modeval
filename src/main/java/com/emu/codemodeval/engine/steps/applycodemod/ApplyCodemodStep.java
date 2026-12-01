@@ -19,7 +19,6 @@ import com.emu.codemodeval.engine.steps.applycodemod.model.RunReport;
 import com.emu.codemodeval.engine.steps.setuprepos.model.SetupRecipe;
 import com.emu.codemodeval.reports.model.Verdict;
 import com.emu.codemodeval.repos.model.Repo;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -46,10 +45,9 @@ public class ApplyCodemodStep implements Step {
         Codemod codemod = ctx.getCodemod();
         if (codemod.source() == CodemodSource.git)
             throw new UnsupportedOperationException("git codemods can't be run yet");
-        List<RepoRun> reported = new ArrayList<>();
-        for (RepoRun run : ctx.getRepos())
-            reported.add(run.reported(run.recipe().failure() == null ? runIn(ctx.getJobId(), codemod, run) : setupFailed(run)));
-        ctx.setRepos(reported);
+        ctx.setRepos(ctx.getRepos().stream()
+            .map(run -> run.reported(run.recipe().failure() == null ? runIn(ctx.getJobId(), codemod, run) : setupFailed(run)))
+            .toList());
     }
 
     private RunReport setupFailed(RepoRun run) {

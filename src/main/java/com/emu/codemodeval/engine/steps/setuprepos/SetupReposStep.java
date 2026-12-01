@@ -15,7 +15,6 @@ import com.emu.codemodeval.engine.steps.applycodemod.model.ExecResult;
 import com.emu.codemodeval.engine.steps.setuprepos.model.SetupRecipe;
 import com.emu.codemodeval.repos.model.Repo;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -38,10 +37,7 @@ public class SetupReposStep implements Step {
     // ponytail: repos are set up one after another
     @Override
     public void run(PipelineContext ctx) {
-        List<RepoRun> setUp = new ArrayList<>();
-        for (RepoRun run : ctx.getRepos())
-            setUp.add(setUp(ctx.getJobId(), run));
-        ctx.setRepos(setUp);
+        ctx.setRepos(ctx.getRepos().stream().map(run -> setUp(ctx.getJobId(), run)).toList());
     }
 
     private RepoRun setUp(UUID jobId, RepoRun run) {

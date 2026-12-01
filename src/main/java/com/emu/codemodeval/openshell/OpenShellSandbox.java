@@ -69,10 +69,9 @@ public class OpenShellSandbox implements Sandbox {
         // ponytail: reads the first page only (no next_page_token handling); a job makes 3 sandboxes
         ExecResult result = openshell(List.of("sandbox", "list", "--selector", JOB_LABEL + "=" + jobId, "-o", "json"), ADMIN_TIMEOUT);
         check(result, "list sandboxes of job " + jobId);
-        List<String> names = new ArrayList<>();
-        for (JsonNode sandbox : json.readTree(result.output()).path("sandboxes"))
-            names.add(sandbox.path("name").asString());
-        return names;
+        return json.readTree(result.output()).path("sandboxes").valueStream()
+            .map(sandbox -> sandbox.path("name").asString())
+            .toList();
     }
 
     @Override

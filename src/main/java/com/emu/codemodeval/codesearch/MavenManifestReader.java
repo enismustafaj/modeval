@@ -3,11 +3,11 @@ package com.emu.codemodeval.codesearch;
 import com.emu.codemodeval.codemod.model.Ecosystem;
 import java.io.IOException;
 import java.io.StringReader;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
@@ -44,12 +44,9 @@ class MavenManifestReader implements ManifestReader {
             return Optional.empty();
         String groupId = packageName.substring(0, packageName.indexOf(':'));
         String artifactId = artifactId(packageName);
-        List<Element> candidates = new ArrayList<>(children(project, "parent"));
-        candidates.addAll(dependencies(project));
         Element managed = child(project, "dependencyManagement");
-        if (managed != null)
-            candidates.addAll(dependencies(managed));
-        return candidates.stream()
+        return Stream.of(children(project, "parent"), dependencies(project), dependencies(managed))
+            .flatMap(List::stream)
             .filter(e -> groupId.equals(text(e, "groupId")) && artifactId.equals(text(e, "artifactId")))
             .map(e -> text(e, "version"))
             .filter(version -> version != null)
@@ -58,7 +55,10 @@ class MavenManifestReader implements ManifestReader {
             .findFirst();
     }
 
+    /** The section's dependency elements; none if the section (e.g. dependencyManagement) is absent. */
     private List<Element> dependencies(Element section) {
+        if (section == null)
+            return List.of();
         Element dependencies = child(section, "dependencies");
         return dependencies == null ? List.of() : children(dependencies, "dependency");
     }
@@ -95,11 +95,10 @@ class MavenManifestReader implements ManifestReader {
     }
 
     private List<Element> children(Element parent, String name) {
-        List<Element> found = new ArrayList<>();
-        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling())
-            if (n instanceof Element e && name.equals(e.getTagName()))
-                found.add(e);
-        return found;
+        return Stream.iterate(parent.getFirstChild(), node -> node != null, Node::getNextSibling)
+            .filter(node -> node instanceof Element e && name.equals(e.getTagName()))
+            .map(Element.class::cast)
+            .toList();
     }
 
     private Element child(Element parent, String name) {

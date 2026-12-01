@@ -5,10 +5,11 @@ import com.emu.codemodeval.engine.steps.dependentrepos.model.DependentRepo;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
@@ -22,12 +23,11 @@ public class RepoScreen {
     private static final Duration MAX_IDLE = Duration.ofDays(365);
     private static final long MAX_SIZE_KB = 500_000;
 
-    private final Map<Ecosystem, CloneScreen> cloneScreens = new EnumMap<>(Ecosystem.class);
+    private final Map<Ecosystem, CloneScreen> cloneScreens;
 
+    /** Two screens for one ecosystem fail startup (toMap throws IllegalStateException on a duplicate key). */
     RepoScreen(List<CloneScreen> cloneScreens) {
-        for (CloneScreen screen : cloneScreens)
-            if (this.cloneScreens.put(screen.ecosystem(), screen) != null)
-                throw new IllegalStateException("two clone screens for " + screen.ecosystem());
+        this.cloneScreens = cloneScreens.stream().collect(Collectors.toMap(CloneScreen::ecosystem, Function.identity()));
     }
 
     /** False for repos not pushed to in a year or bigger than the cap. Unknown values pass. */

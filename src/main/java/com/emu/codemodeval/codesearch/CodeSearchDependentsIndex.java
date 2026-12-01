@@ -8,12 +8,13 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.Order;
@@ -35,15 +36,14 @@ public class CodeSearchDependentsIndex implements DependentsIndex {
     // ponytail: one page of hits per query, 2 requests per hit; page further if a top-up needs more
     private static final int PER_PAGE = 100;
 
-    private final Map<Ecosystem, ManifestReader> readers = new EnumMap<>(Ecosystem.class);
+    private final Map<Ecosystem, ManifestReader> readers;
     private final RestClient http;
     private final String token;
 
     CodeSearchDependentsIndex(List<ManifestReader> readers, RestClient.Builder http,
                               @Value("${codemod-eval.github-token:}") String token) {
-        for (ManifestReader reader : readers)
-            if (this.readers.put(reader.ecosystem(), reader) != null)
-                throw new IllegalStateException("two manifest readers for " + reader.ecosystem());
+        // two readers for one ecosystem fail startup (toMap throws IllegalStateException on a duplicate key)
+        this.readers = readers.stream().collect(Collectors.toMap(ManifestReader::ecosystem, Function.identity()));
         this.http = http.baseUrl(API)
             .defaultHeader("Accept", "application/vnd.github+json")
             .defaultHeader("X-GitHub-Api-Version", "2022-11-28")

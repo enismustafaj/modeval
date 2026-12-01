@@ -3,7 +3,6 @@ package com.emu.codemodeval.engine.steps.dependentrepos;
 import com.emu.codemodeval.codemod.model.Migration;
 import com.emu.codemodeval.engine.steps.dependentrepos.model.DependentRepo;
 import com.emu.codemodeval.engine.steps.dependentrepos.screen.RepoScreen;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -28,17 +27,14 @@ public class DependentRepoFinder {
      */
     public List<DependentRepo> find(Migration migration, int enough) {
         Set<String> seen = new HashSet<>();
-        List<DependentRepo> found = new ArrayList<>();
-        for (DependentsIndex index : indexes) {
-            index.dependents(migration.ecosystem(), migration.packageName()).stream()
-                .filter(repo -> repo.direct() && !repo.archived() && !repo.fork())
-                .filter(screen::passesMetadata)
-                .filter(repo -> versions.matches(repo.requirement(), migration.from()))
-                .filter(repo -> seen.add(repo.fullName()))
-                .forEach(found::add);
-            if (found.size() >= enough)
-                break;
-        }
-        return found;
+        // lazy: a later index is only asked once the earlier ones ran out before reaching enough
+        return indexes.stream()
+            .flatMap(index -> index.dependents(migration.ecosystem(), migration.packageName()).stream())
+            .filter(repo -> repo.direct() && !repo.archived() && !repo.fork())
+            .filter(screen::passesMetadata)
+            .filter(repo -> versions.matches(repo.requirement(), migration.from()))
+            .filter(repo -> seen.add(repo.fullName()))
+            .limit(enough)
+            .toList();
     }
 }

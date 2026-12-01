@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.emu.codemodeval.activity.ActivityStream;
@@ -53,5 +55,6 @@ class DependentReposStepTest {
         step.run(ctx);
 
         assertEquals(List.of("a/r1", "a/r4", "a/r5"), ctx.getRepos().stream().map(run -> run.repo().fullName()).toList());
+        verify(fetcher, never()).fetch(any(), any(), eq(candidates.get(5)), any()); // stops cloning at the reach
     }
 }

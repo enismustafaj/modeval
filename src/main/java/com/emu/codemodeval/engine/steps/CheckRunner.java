@@ -24,13 +24,15 @@ public class CheckRunner {
 
     /** The first check that fails, with its exit code and the tail of its output; empty if all pass. */
     public Optional<String> firstFailure(String sandboxName, List<String> checks) {
-        for (String check : checks) {
-            ExecResult result = sandbox.exec(sandboxName,
-                List.of("sh", "-c", "cd " + SandboxSession.REPO_DIR + " && " + check), TIMEOUT);
-            if (result.exitCode() != 0)
-                return Optional.of("`" + check + "` failed with exit " + result.exitCode() + "\n" + tail(result.output()));
-        }
-        return Optional.empty();
+        // lazy: checks after the first failure don't run
+        return checks.stream().map(check -> failure(sandboxName, check)).flatMap(Optional::stream).findFirst();
+    }
+
+    private Optional<String> failure(String sandboxName, String check) {
+        ExecResult result = sandbox.exec(sandboxName,
+            List.of("sh", "-c", "cd " + SandboxSession.REPO_DIR + " && " + check), TIMEOUT);
+        return result.exitCode() == 0 ? Optional.empty()
+            : Optional.of("`" + check + "` failed with exit " + result.exitCode() + "\n" + tail(result.output()));
     }
 
     private String tail(String output) {
